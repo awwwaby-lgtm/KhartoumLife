@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KHARTOUM LIFE — الخرطوم لايف</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #14100c; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      touch-action: none; color: #f7efe2;
+    }
+    #game-canvas { display: block; width: 100%; height: 100%; }
+
+    /* Menus (Main, Pause, Settings, About) */
+    .overlay-menu {
+      position: fixed; inset: 0; z-index: 60;
+      background: radial-gradient(circle at center, rgba(36, 26, 16, 0.92), rgba(14, 11, 8, 0.97));
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 20px; text-align: center;
+    }
+    .menu-box {
+      width: 100%; max-width: 380px; background: rgba(24, 20, 16, 0.9);
+      border: 1.5px solid #f2be5c; border-radius: 18px; padding: 22px 18px;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.65);
+    }
+    .game-logo { font-size: 26px; font-weight: 800; color: #f2be5c; margin-bottom: 4px; }
+    .game-sub { font-size: 13px; color: #d4c4a8; margin-bottom: 18px; }
+    .menu-btn {
+      width: 100%; padding: 12px; margin: 7px 0; border-radius: 10px;
+      background: rgba(242, 190, 92, 0.16); border: 1px solid #f2be5c;
+      color: #fff8eb; font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .menu-btn.primary { background: #f2be5c; color: #1a140e; }
+    .menu-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .setting-row {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: 10px 0; padding: 8px 10px; background: rgba(255,255,255,0.06); border-radius: 8px; font-size: 14px;
+    }
+
+    /* Top HUD */
+    #hud-top {
+      position: fixed; top: 8px; left: 8px; right: 8px;
+      display: none; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 20; gap: 6px;
+    }
+    .hud-card {
+      background: rgba(16, 14, 12, 0.76); backdrop-filter: blur(8px);
+      border: 1px solid rgba(242, 190, 92, 0.35); border-radius: 11px;
+      padding: 7px 10px; font-size: 11.5px; pointer-events: auto;
+    }
+    .bar-wrap { width: 120px; height: 6px; background: rgba(255,255,255,0.16); border-radius: 99px; overflow: hidden; margin-top: 3px; }
+    .health-fill { width: 100%; height: 100%; background: #e63946; }
+    .stamina-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #e09f3e, #52b788); }
+    .hud-btn {
+      background: rgba(242, 190, 92, 0.18); border: 1px solid #f2be5c; color: #f2be5c;
+      border-radius: 8px; padding: 5px 8px; font-weight: 700; font-size: 11px; cursor: pointer;
+    }
+    #minimap { width: 82px; height: 82px; border-radius: 50%; border: 2px solid #f2be5c; background: #141e26; display: block; }
+
+    /* Mission Banner */
+    #mission-banner {
+      position: fixed; top: 82px; right: 8px; max-width: 220px;
+      background: rgba(16, 14, 12, 0.8); border-right: 3px solid #f2be5c;
+      border-radius: 8px; padding: 6px 10px; font-size: 11.5px; z-index: 18; display: none;
+    }
+
+    /* Prompts & Dialogue */
+    #interact-prompt {
+      position: fixed; bottom: 162px; left: 50%; transform: translateX(-50%);
+      background: rgba(16, 14, 12, 0.9); border: 1px solid #f2be5c; color: #fff;
+      padding: 8px 16px; border-radius: 99px; font-size: 13px; font-weight: 600;
+      display: none; z-index: 25; pointer-events: none; white-space: nowrap;
+    }
+    #dialogue-box {
+      position: fixed; top: 102px; left: 50%; transform: translateX(-50%);
+      max-width: 88%; background: rgba(16, 14, 12, 0.94); border: 1.5px solid #f2be5c;
+      color: #fff8eb; padding: 10px 16px; border-radius: 12px; font-size: 13.5px; font-weight: 600;
+      display: none; z-index: 30; text-align: center;
+    }
+
+    /* Touch Controls */
+    #touch-look-zone { position: fixed; top: 0; right: 0; width: 55%; height: 100%; z-index: 5; }
+    #foot-controls, #driving-controls { display: none; }
+    #joystick-zone {
+      position: fixed; bottom: 20px; left: 20px; width: 132px; height: 132px;
+      border-radius: 50%; background: rgba(255, 255, 255, 0.14);
+      border: 2px solid rgba(255, 255, 255, 0.28); z-index: 15;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #joystick-knob {
+      width: 54px; height: 54px; border-radius: 50%;
+      background: rgba(242, 190, 92, 0.82); border: 2px solid #fff3d6; pointer-events: none;
+    }
+    #action-buttons {
+      position: fixed; bottom: 20px; right: 16px;
+      display: grid; grid-template-columns: repeat(2, 62px); gap: 9px;
+      z-index: 15; direction: ltr;
+    }
+    .act-btn {
+      width: 62px; height: 62px; border-radius: 50%;
+      background: rgba(18, 16, 14, 0.74); border: 2px solid rgba(255,255,255,0.35);
+      color: #fff; font-weight: 700; font-size: 11px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .act-btn.active { background: rgba(242, 190, 92, 0.9); color: #1a1510; transform: scale(0.92); border-color: #fff; }
+    .act-btn span.ar { font-size: 11.5px; }
+    .act-btn span.en { font-size: 8.5px; opacity: 0.75; }
+
+    .drive-left { position: fixed; bottom: 22px; left: 18px; display: flex; gap: 12px; z-index: 16; direction: ltr; }
+    .drive-right { position: fixed; bottom: 22px; right: 16px; display: flex; gap: 10px; align-items: flex-end; z-index: 16; direction: ltr; }
+    .steer-btn { width: 66px; height: 66px; border-radius: 16px; font-size: 20px; }
+    .pedal-btn { width: 66px; height: 80px; border-radius: 16px; }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Main Menu -->
+  <div id="main-menu" class="overlay-menu">
+    <div class="menu-box">
+      <div class="game-logo">الخرطوم لايف</div>
+      <div class="game-sub">KHARTOUM LIFE — عالم مفتوح • بإشراف: أواب</div>
+      <button class="menu-btn primary" id="btn-continue" disabled>متابعة اللعب (Continue)</button>
+      <button class="menu-btn" id="btn-new-game">لعبة جديدة (New Game)</button>
+      <button class="menu-btn" id="btn-open-settings">الإعدادات (Settings)</button>
+      <button class="menu-btn" id="btn-open-about">حول اللعبة (About)</button>
+    </div>
+  </div>
+
+  <!-- Pause Menu -->
+  <div id="pause-menu" class="overlay-menu" style="display:none;">
+    <div class="menu-box">
+      <div class="game-logo">إيقاف مؤقت</div>
+      <div class="game-sub" id="save-status-text">الحفظ الأوفلاين جاهز</div>
+      <button class="menu-btn primary" id="btn-resume">استكمال اللعب</button>
+      <button class="menu-btn" id="btn-save-now">حفظ اللعبة (Save Game)</button>
+      <button class="menu-btn" id="btn-pause-settings">الإعدادات</button>
+      <button class="menu-btn" id="btn-to-main">القائمة الرئيسية</button>
+    </div>
+  </div>
+
+  <!-- Settings Menu -->
+  <div id="settings-menu" class="overlay-menu" style="display:none;">
+    <div class="menu-box">
+      <div class="game-logo">الإعدادات</div>
+      <div class="setting-row"><span>جودة الجرافيك</span><button class="hud-btn" id="set-quality">MED</button></div>
+      <div class="setting-row"><span>الأصوات</span><button class="hud-btn" id="set-sound">مفعّل</button></div>
+      <div class="setting-row"><span>حساسية الكاميرا</span><button class="hud-btn" id="set-sens">متوسطة</button></div>
+      <button class="menu-btn primary" id="btn-close-settings">رجوع</button>
+    </div>
+  </div>
+
+  <!-- About Menu -->
+  <div id="about-menu" class="overlay-menu" style="display:none;">
+    <div class="menu-box">
+      <div class="game-logo">KHARTOUM LIFE</div>
+      <p style="font-size:13px; line-height:1.6; color:#e5dac7;">
+        لعبة عالم مفتوح مستوحاة من مدينة الخرطوم وأمدرمان وبحري ونهر النيل، تشمل قيادة الأمجاد والبوكس والحافلات، مهمات، متاجر، وشراء عقارات بالكامل بدون إنترنت.<br><b style="color:#f2be5c;">تطوير وإهداء: أواب</b>
+      </p>
+      <button class="menu-btn primary" id="btn-close-about">إغلاق</button>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud-top">
+    <div class="hud-card">
+      <div style="font-weight:700; color:#f2be5c;" id="region-label">الخرطوم • شارع النيل</div>
+      <div style="display:flex; gap:10px; margin-top:2px;">
+        <span id="money-label">💰 500 ج.س</span>
+        <span id="xp-label">⭐ 0 XP</span>
+      </div>
+      <div class="bar-wrap"><div id="health-fill" class="health-fill"></div></div>
+      <div class="bar-wrap"><div id="stamina-fill" class="stamina-fill"></div></div>
+      <div id="state-label" style="margin-top:3px; opacity:0.85;">واقف</div>
+    </div>
+    <div class="hud-card" style="display:flex; flex-direction:column; gap:5px; align-items:center;">
+      <div style="display:flex; gap:5px;">
+        <button class="hud-btn" id="time-btn">☀️ صباح</button>
+        <button class="hud-btn" id="weather-btn">🌤️ صحو</button>
+        <button class="hud-btn" id="pause-btn">⏸</button>
+      </div>
+      <canvas id="minimap" width="82" height="82"></canvas>
+    </div>
+  </div>
+
+  <div id="mission-banner"></div>
+  <div id="dialogue-box"></div>
+  <div id="interact-prompt"></div>
+  <div id="touch-look-zone"></div>
+
+  <!-- On-Foot Touch UI -->
+  <div id="foot-controls">
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div id="action-buttons">
+      <button class="act-btn" id="btn-crouch"><span class="ar">انحناء</span><span class="en">CROUCH</span></button>
+      <button class="act-btn" id="btn-interact"><span class="ar">تفاعل</span><span class="en">USE</span></button>
+      <button class="act-btn" id="btn-sprint"><span class="ar">جري</span><span class="en">RUN</span></button>
+      <button class="act-btn" id="btn-jump"><span class="ar">قفز</span><span class="en">JUMP</span></button>
+    </div>
+  </div>
+
+  <!-- Driving Touch UI -->
+  <div id="driving-controls">
+    <div class="drive-left">
+      <button class="act-btn steer-btn" id="btn-steer-left">◀</button>
+      <button class="act-btn steer-btn" id="btn-steer-right">▶</button>
+    </div>
+    <div class="drive-right">
+      <button class="act-btn" id="btn-horn"><span class="ar">بوري</span><span class="en">HORN</span></button>
+      <button class="act-btn" id="btn-exit-car"><span class="ar">نزول</span><span class="en">EXIT</span></button>
+      <button class="act-btn pedal-btn" id="btn-brake"><span class="ar">فرامل</span><span class="en">REV</span></button>
+      <button class="act-btn pedal-btn" id="btn-gas"><span class="ar">بنزين</span><span class="en">GAS</span></button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    (function () {
+      const SAVE_KEY = 'khartoum_life_save_v1';
+      const canvas = document.getElementById('game-canvas');
+      const regionLabel = document.getElementById('region-label');
+      const moneyLabel = document.getElementById('money-label');
+      const xpLabel = document.getElementById('xp-label');
+      const healthFill = document.getElementById('health-fill');
+      const staminaFill = document.getElementById('stamina-fill');
+      const stateLabel = document.getElementById('state-label');
+      const missionBanner = document.getElementById('mission-banner');
+      const interactPrompt = document.getElementById('interact-prompt');
+      const dialogueBox = document.getElementById('dialogue-box');
+      const footControls = document.getElementById('foot-controls');
+      const drivingControls = document.getElementById('driving-controls');
+      const hudTop = document.getElementById('hud-top');
+      const minimapCtx = document.getElementById('minimap').getContext('2d');
+
+      // --- Web Audio Synthesizer (Offline Sound Effects) ---
+      let audioCtx = null, soundEnabled = true;
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+      function playTone(freq, dur, type = 'sine', vol = 0.12) {
+        const ctx = ensureAudio(); if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + dur);
+      }
+      function playHorn() { playTone(380, 0.25, 'sawtooth', 0.12); playTone(480, 0.25, 'sawtooth', 0.1); }
+      function playMissionWin() { playTone(523, 0.15, 'triangle', 0.15); setTimeout(() => playTone(659, 0.15, 'triangle', 0.15), 120); setTimeout(() => playTone(784, 0.3, 'triangle', 0.18), 240); }
+
+      // --- Renderer & Scene ---
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x87bce8);
+      scene.fog = new THREE.FogExp2(0xd8c3a5, 0.0055);
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.15, 380);
+
+      const presets = [
+        { name: 'LOW', ratio: 0.7, shadows: false },
+        { name: 'MED', ratio: Math.min(window.devicePixelRatio || 1, 1.25), shadows: true },
+        { name: 'HIGH', ratio: Math.min(window.devicePixelRatio || 1, 2.0), shadows: true }
+      ];
+      let presetIdx = 1, camSens = 1.0, returnToPause = false;
+      function applyPreset() {
+        const p = presets[presetIdx];
+        renderer.setPixelRatio(p.ratio); renderer.setSize(window.innerWidth, window.innerHeight, false);
+        renderer.shadowMap.enabled = p.shadows;
+        document.getElementById('set-quality').textContent = p.name;
+      }
+      window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); applyPreset(); });
+      applyPreset();
+
+      // --- Day / Night ---
+      const hemiLight = new THREE.HemisphereLight(0xffe8c2, 0x8b6f47, 0.75); scene.add(hemiLight);
+      const sunLight = new THREE.DirectionalLight(0xfff0d4, 1.65);
+      sunLight.position.set(45, 70, 30); sunLight.castShadow = true; sunLight.shadow.mapSize.set(1024, 1024);
+      const d = 85; sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d; sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+      scene.add(sunLight);
+
+      const streetLamps = [];
+      const timesOfDay = [
+        { label: '☀️ صباح', sky: 0x87bce8, fog: 0xd8c3a5, sunCol: 0xfff0d4, sunInt: 1.65, hemiInt: 0.75, night: false },
+        { label: '🌅 غروب', sky: 0xd97d54, fog: 0xc97b58, sunCol: 0xff9e5e, sunInt: 1.15, hemiInt: 0.48, night: true },
+        { label: '🌙 ليل', sky: 0x0d1524, fog: 0x111a2b, sunCol: 0x6b88b8, sunInt: 0.35, hemiInt: 0.25, night: true }
+      ];
+      let timeIdx = 0;
+      function applyTime() {
+        const t = timesOfDay[timeIdx];
+        document.getElementById('time-btn').textContent = t.label;
+        scene.background.setHex(t.sky); scene.fog.color.setHex(t.fog);
+        sunLight.color.setHex(t.sunCol); sunLight.intensity = t.sunInt; hemiLight.intensity = t.hemiInt;
+        for (const l of streetLamps) l.visible = t.night;
+        for (const v of vehicles) v.headlight.visible = t.night && v.occupied;
+      }
+      document.getElementById('time-btn').addEventListener('click', () => { timeIdx = (timeIdx + 1) % timesOfDay.length; applyTime(); });
+
+      // --- Procedural Realistic Textures ---
+      function makeTex(w, h, drawFn, repX = 1, repY = 1) {
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        drawFn(c.getContext('2d'), w, h);
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repX, repY);
+        return tex;
+      }
+
+      const asphaltTex = makeTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#23262b'; ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 1800; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.08)';
+          ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+        }
+        ctx.fillStyle = '#e8c45a'; ctx.fillRect(0, h / 2 - 4, w, 3); ctx.fillRect(0, h / 2 + 2, w, 3);
+        ctx.fillStyle = '#dce2e8'; ctx.fillRect(0, 6, w, 4); ctx.fillRect(0, h - 10, w, 4);
+      }, 24, 1);
+
+      const paverTex = makeTex(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#b4aba0'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#8e857a'; ctx.lineWidth = 2;
+        for (let y = 0; y < h; y += 16) {
+          for (let x = 0; x < w; x += 32) {
+            ctx.strokeRect(x + ((y / 16) % 2) * 16 - 16, y, 32, 16);
+          }
+        }
+      }, 48, 2);
+
+      function makeBuildingTex(baseHex, glassHex, floors = 6) {
+        return makeTex(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = baseHex; ctx.fillRect(0, 0, w, h);
+          const fh = h / floors;
+          for (let f = 0; f < floors; f++) {
+            for (let col = 0; col < 5; col++) {
+              ctx.fillStyle = glassHex;
+              ctx.fillRect(14 + col * 48, f * fh + 6, 34, fh - 12);
+              ctx.fillStyle = 'rgba(255,255,255,0.22)';
+              ctx.fillRect(16 + col * 48, f * fh + 8, 10, fh - 16);
+            }
+            ctx.fillStyle = 'rgba(0,0,0,0.12)';
+            ctx.fillRect(0, (f + 1) * fh - 2, w, 2);
+          }
+        }, 1, 1);
+      }
+      const towerTexA = makeBuildingTex('#d8cfc2', '#264653', 7);
+      const towerTexB = makeBuildingTex('#c5beb5', '#1d3557', 8);
+      const glassTowerTex = makeBuildingTex('#324a5e', '#6cb4d4', 10);
+
+      // --- World Builder (Modern Urban Khartoum, Omdurman, Bahri + Bridges) ---
+      const colliders = [];
+      function addBox(w, h, d, x, y, z, color, isSolid = true, roughness = 0.85, tex = null, metalness = 0.05) {
+        const matOpts = { color: tex ? 0xffffff : color, roughness, metalness };
+        if (tex) matOpts.map = tex;
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial(matOpts));
+        mesh.position.set(x, y, z); mesh.castShadow = h > 0.3; mesh.receiveShadow = true;
+        scene.add(mesh);
+        if (isSolid) colliders.push({ minX: x - w / 2, maxX: x + w / 2, minY: y - h / 2, maxY: y + h / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+        return mesh;
+      }
+
+      // 1. KHARTOUM (Expanded Modern Urban South Bank)
+      addBox(360, 1, 145, 0, -0.5, -50, 0xb8a68e, false, 0.95);
+      // Horizontal Asphalt Boulevards (Nile St, Al-Gomhouria, Al-Baladiya, Africa Rd)
+      for (const rz of [10, -28, -62, -95]) {
+        addBox(360, 0.06, 11, 0, 0.03, rz, 0x23262b, false, 0.85, asphaltTex);
+      }
+      // Vertical Asphalt Avenues (Awwab/Qasr St, Airport Rd, 60th St, Al-Hurriya, Al-Jami'a)
+      addBox(12, 0.06, 220, 0, 0.03, -20, 0x23262b, false, 0.85);
+      for (const rx of [-105, -55, 55, 105]) {
+        addBox(10, 0.06, 140, rx, 0.03, -48, 0x23262b, false, 0.85);
+      }
+
+      // Zebra Crosswalks at main intersections
+      function addCrosswalk(cx, cz, horizontal) {
+        for (let i = -3; i <= 3; i++) {
+          if (horizontal) addBox(0.65, 0.07, 3.2, cx + i * 1.4, 0.04, cz, 0xeef2f5, false, 0.7);
+          else addBox(3.2, 0.07, 0.65, cx, 0.04, cz + i * 1.4, 0xeef2f5, false, 0.7);
+        }
+      }
+      for (const ix of [-55, 0, 55]) {
+        addCrosswalk(ix, 3.8, true); addCrosswalk(ix, -21.5, true); addCrosswalk(ix, -55.5, true);
+      }
+      addCrosswalk(-7.2, 10, false); addCrosswalk(7.2, 10, false);
+
+      // Interlocking Paver Sidewalks + Green Corniche Strips
+      addBox(360, 0.16, 3.0, 0, 0.08, 3.2, 0xb4aba0, true, 0.88, paverTex);
+      addBox(360, 0.16, 3.5, 0, 0.08, 17.2, 0xb4aba0, true, 0.88, paverTex);
+      addBox(360, 0.16, 2.6, 0, 0.08, -21.5, 0xb4aba0, true, 0.88, paverTex);
+      addBox(360, 0.16, 2.4, 0, 0.08, -55.5, 0xb4aba0, true, 0.88, paverTex);
+      // Nile Corniche Railing & Green Park Strip
+      addBox(360, 0.18, 2.2, 0, 0.09, 20.0, 0x3b7a3e, false, 0.9);
+      addBox(360, 0.85, 0.25, 0, 0.5, 21.4, 0xd8dee4, true, 0.6);
+
+      // Working Traffic Lights at Intersections
+      const trafficBulbs = [];
+      function addTrafficLight(x, z) {
+        addBox(0.22, 4.2, 0.22, x, 2.1, z, 0x26292e, true, 0.4, null, 0.6);
+        addBox(0.55, 1.4, 0.45, x, 3.9, z, 0x181a1d, false, 0.5);
+        const r = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2a2a })); r.position.set(x, 4.3, z - 0.22);
+        const y = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0x332800 })); y.position.set(x, 3.9, z - 0.22);
+        const g = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0x003311 })); g.position.set(x, 3.5, z - 0.22);
+        scene.add(r, y, g); trafficBulbs.push({ r, y, g });
+      }
+      addTrafficLight(7.2, 4.2); addTrafficLight(-7.2, 16.0);
+      addTrafficLight(7.2, -34.0); addTrafficLight(-48.5, 4.2);
+
+      // 3D Arabic Billboard & Street Sign for "أواب"
+      function addSignBoard(text, subText, x, y, z, rotY = 0) {
+        const c = document.createElement('canvas'); c.width = 512; c.height = 192;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#122230'; ctx.fillRect(0, 0, 512, 192);
+        ctx.strokeStyle = '#f2be5c'; ctx.lineWidth = 10; ctx.strokeRect(8, 8, 496, 176);
+        ctx.fillStyle = '#f2be5c'; ctx.font = 'bold 54px Tahoma, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(text, 256, 84);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 34px Tahoma, sans-serif';
+        ctx.fillText(subText, 256, 142);
+        const tex = new THREE.CanvasTexture(c);
+        const board = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.1, 0.25), new THREE.MeshBasicMaterial({ map: tex }));
+        board.position.set(x, y, z); board.rotation.y = rotY; scene.add(board);
+        addBox(0.25, y - 0.5, 0.25, x, (y - 0.5) / 2, z, 0x3a3f45, true, 0.4, null, 0.6);
+      }
+      addSignBoard('شارع أواب الرئيسي', 'الخرطوم • شارع النيل', 9.5, 4.2, 2.6, 0);
+      addSignBoard('الخرطوم لايف - أواب', 'مرحباً بكم في السودان', -18, 4.5, -20.8, 0);
+
+      // 2. BLUE NILE & WHITE NILE CONFLUENCE
+      const water = new THREE.Mesh(
+        new THREE.PlaneGeometry(360, 34, 24, 6),
+        new THREE.MeshStandardMaterial({ color: 0x165b78, roughness: 0.14, metalness: 0.65 })
+      );
+      water.rotation.x = -Math.PI / 2; water.position.set(0, 0.02, 38); water.receiveShadow = true;
+      scene.add(water);
+
+      // TWO BRIDGES: Modern Cable-Stayed Blue Nile Bridge (x=0) & White Nile Bridge (x=-55)
+      addBox(14, 0.5, 34, 0, 0.25, 38, 0x454b52, false, 0.8);
+      addBox(0.6, 1.5, 34, -7, 1.0, 38, 0xd8dee4, true); addBox(0.6, 1.5, 34, 7, 1.0, 38, 0xd8dee4, true);
+      addBox(1.2, 16, 1.2, -7, 8, 38, 0xe8edf2, true, 0.5); addBox(1.2, 16, 1.2, 7, 8, 38, 0xe8edf2, true, 0.5);
+      addBox(15, 1.2, 1.2, 0, 15.5, 38, 0xe8edf2, false, 0.5);
+      addBox(14, 0.5, 34, -55, 0.25, 38, 0x454b52, false, 0.8);
+      addBox(0.6, 1.5, 34, -62, 1.0, 38, 0xd8dee4, true); addBox(0.6, 1.5, 34, -48, 1.0, 38, 0xd8dee4, true);
+
+      // 3. BAHRI & OMDURMAN + Expanded Urban Streets
+      addBox(170, 1, 105, 55, -0.5, 106, 0xc4b59d, false, 0.95);
+      addBox(170, 1, 105, -105, -0.5, 106, 0xbba88c, false, 0.95);
+      for (const nz of [64, 92, 122]) {
+        addBox(340, 0.06, 10.5, -20, 0.03, nz, 0x23262b, false, 0.85, asphaltTex);
+      }
+      for (const nx of [-95, -55, 45, 88]) {
+        addBox(10.5, 0.06, 105, nx, 0.03, 106, 0x23262b, false, 0.85);
+      }
+
+      // Modern Urban Glass & Concrete Towers in Khartoum
+      const towerTexList = [towerTexA, towerTexB, glassTowerTex];
+      for (const bx of [-80, -36, -18, 18, 36, 80]) {
+        const bh = 11 + (Math.abs(bx) % 3) * 5;
+        const tex = towerTexList[Math.abs(bx) % towerTexList.length];
+        addBox(12, bh, 10, bx, bh / 2, -13, 0xffffff, true, 0.35, tex, 0.3);
+        addBox(12.4, 0.4, 2.4, bx, 3.2, -7.2, 0x264653, false, 0.4, null, 0.4);
+        addBox(12, bh + 4, 10, bx, (bh + 4) / 2, -44, 0xffffff, true, 0.35, towerTexList[(Math.abs(bx) + 1) % towerTexList.length], 0.3);
+        addBox(12, bh + 2, 10, bx, (bh + 2) / 2, -78, 0xffffff, true, 0.35, towerTexList[(Math.abs(bx) + 2) % towerTexList.length], 0.3);
+      }
+      // Omdurman Modernized Market Stalls (سوق أمدرمان)
+      const stallCols = [0xb83b2b, 0x2a6f97, 0xd4a238, 0x3b7a3e];
+      for (let i = 0; i < 4; i++) {
+        const sx = -72 - i * 10;
+        addBox(6, 3.2, 5, sx, 1.6, 78, 0xd8cfc2, true, 0.7, towerTexA);
+        addBox(6.4, 0.25, 2.2, sx, 3.1, 74.8, stallCols[i], false);
+      }
+      // Bahri Modern Commercial Towers
+      addBox(14, 14, 10, 26, 7, 80, 0xffffff, true, 0.35, glassTowerTex, 0.4);
+      addBox(14, 10, 10, 46, 5, 80, 0xffffff, true, 0.45, towerTexB, 0.2);
+
+      // Modern Double-Arm Streetlights along Nile Street
+      for (let x = -56; x <= 56; x += 18) {
+        addBox(0.2, 5.8, 0.2, x + 5, 2.9, 4.0, 0x2b3036, true, 0.4, null, 0.7);
+        addBox(1.4, 0.14, 0.28, x + 5, 5.75, 4.6, 0xfff0b8, false);
+        const pt = new THREE.PointLight(0xffd28a, 16, 22); pt.position.set(x + 5, 5.3, 5.2); pt.visible = false;
+        scene.add(pt); streetLamps.push(pt);
+      }
+
+      // Interactable Spots
+      const outfitRackPos = new THREE.Vector3(-8, 0, -4.5);
+      addBox(1.4, 1.5, 0.6, outfitRackPos.x, 0.75, outfitRackPos.z, 0xd4a238, true);
+
+      const shopPos = new THREE.Vector3(16, 0, -4.5);
+      addBox(3.5, 2.6, 2.4, shopPos.x, 1.3, shopPos.z, 0x2a6f97, true);
+
+      const housePos = new THREE.Vector3(26, 0, 72);
+      addBox(1.6, 1.8, 0.4, housePos.x, 0.9, housePos.z, 0x52b788, true);
+
+      // --- 4 Detailed Driveable Vehicles ---
+      const vehicles = [];
+      function createVehicle(name, x, z, bodyColor, roofColor, maxSpd, isPickup) {
+        const grp = new THREE.Group(); grp.position.set(x, 0, z); scene.add(grp);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.85, 4.3), new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.28, metalness: 0.45 }));
+        body.position.y = 0.72; body.castShadow = true; grp.add(body);
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.65, isPickup ? 1.8 : 2.9), new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.3, metalness: 0.35 }));
+        cab.position.set(0, 1.44, isPickup ? 0.5 : -0.1); cab.castShadow = true; grp.add(cab);
+        // Reflective Windshield & Rear Glass
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x162430, roughness: 0.1, metalness: 0.8 });
+        const wind = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.48, 0.08), glassMat);
+        wind.position.set(0, 1.45, isPickup ? 1.41 : 1.36); grp.add(wind);
+        // Glowing Taillights
+        const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+        const tl1 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.16, 0.08), tailMat); tl1.position.set(-0.7, 0.85, -2.16);
+        const tl2 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.16, 0.08), tailMat); tl2.position.set(0.7, 0.85, -2.16);
+        grp.add(tl1, tl2);
+        // Wheels with silver rims
+        const wg = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 12); wg.rotateZ(Math.PI / 2);
+        const wm = new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.85 });
+        [[-0.95, 0.38, 1.35], [0.95, 0.38, 1.35], [-0.95, 0.38, -1.35], [0.95, 0.38, -1.35]].forEach(([wx, wy, wz]) => {
+          const w = new THREE.Mesh(wg, wm); w.position.set(wx, wy, wz); grp.add(w);
+        });
+        const hl = new THREE.SpotLight(0xfff4cc, 28, 32, Math.PI / 4, 0.4); hl.position.set(0, 0.85, 2.15);
+        const tgt = new THREE.Object3D(); tgt.position.set(0, 0.2, 12); grp.add(tgt); hl.target = tgt; hl.visible = false; grp.add(hl);
+        const v = { name, group: grp, pos: grp.position, yaw: Math.PI / 2, speed: 0, maxSpeed: maxSpd, accel: 12, occupied: false, headlight: hl };
+        grp.rotation.y = v.yaw; vehicles.push(v); return v;
+      }
+      createVehicle('الأمجاد', 12, 8.2, 0xf2ede4, 0x2a6f97, 17, false);
+      createVehicle('البوكس (بيك أب)', -15, 11.8, 0xb83b2b, 0xededed, 21, true);
+      createVehicle('سيدان', 24, 11.8, 0x2d3748, 0x4a5568, 22, false);
+      createVehicle('حافلة ركاب', -35, 8.2, 0xd4a238, 0xf7f4eb, 14, false);
+      createVehicle('دفع رباعي (SUV)', -24, -24.5, 0x1e293b, 0x334155, 24, false);
+      createVehicle('دراجة نارية', 8, -24.5, 0xe63946, 0x111111, 26, true);
+
+      // Garage Spot (جراج أواب لتعديل لون العربية)
+      const garagePos = new THREE.Vector3(-24, 0, -34);
+      addBox(5, 3.0, 4, garagePos.x, 1.5, garagePos.z, 0x334155, true, 0.6);
+
+      // 3D Rain Particle System (for Weather: Sunny / Cloudy / Rain)
+      const rainCount = 600;
+      const rainGeo = new THREE.BufferGeometry();
+      const rainPos = new Float32Array(rainCount * 3);
+      for (let i = 0; i < rainCount; i++) {
+        rainPos[i * 3] = (Math.random() - 0.5) * 80;
+        rainPos[i * 3 + 1] = Math.random() * 25;
+        rainPos[i * 3 + 2] = (Math.random() - 0.5) * 80;
+      }
+      rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+      const rainPoints = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaad4f5, size: 0.22, transparent: true, opacity: 0.7 }));
+      rainPoints.visible = false;
+      scene.add(rainPoints);
+
+      let weatherIdx = 0;
+      const weatherModes = [
+        { label: '🌤️ صحو', fogDensity: 0.0055, rain: false },
+        { label: '☁️ غائم', fogDensity: 0.011, rain: false },
+        { label: '🌧️ مطر', fogDensity: 0.015, rain: true }
+      ];
+      document.getElementById('weather-btn').addEventListener('click', () => {
+        weatherIdx = (weatherIdx + 1) % weatherModes.length;
+        const w = weatherModes[weatherIdx];
+        document.getElementById('weather-btn').textContent = w.label;
+        scene.fog.density = w.fogDensity;
+        rainPoints.visible = w.rain;
+      });
+
+      // --- AI Traffic Cars ---
+      const trafficCars = [];
+      for (let i = 0; i < 4; i++) {
+        const tc = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.1, 3.8), new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x5c6b73 : 0x8d99ae }));
+        tc.position.set(-50 + i * 32, 0.65, i % 2 === 0 ? 7.8 : 12.2);
+        tc.rotation.y = i % 2 === 0 ? Math.PI / 2 : -Math.PI / 2;
+        tc.castShadow = true; scene.add(tc);
+        trafficCars.push({ mesh: tc, dir: i % 2 === 0 ? 1 : -1, speed: 6.5 });
+      }
+
+      // --- Sudanese NPCs ---
+      const npcs = [];
+      const dialogues = [
+        'السلام عليكم يا زول! كيفنك يا حبيب؟',
+        'السوق العربي وسوق أمدرمان مليانين حركة الليلة.',
+        'الله يسهّل عليك يا زول!'
+      ];
+      function createNPC(x, z, col, text, dir) {
+        const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 1.35, 10), new THREE.MeshStandardMaterial({ color: col })); b.position.y = 0.72; g.add(b);
+        const h = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), new THREE.MeshStandardMaterial({ color: 0x6e442c })); h.position.y = 1.56; g.add(h);
+        npcs.push({ group: g, pos: g.position, startX: x, dir, text });
+      }
+      createNPC(-10, 3.8, 0xf7f4eb, dialogues[0], 1);
+      createNPC(-68, 74, 0x3b6e8c, dialogues[1], -1);
+      createNPC(20, 68, 0xd4a238, dialogues[2], 1);
+
+      // --- Missions & Economy State ---
+      const missions = [
+        { title: '1. استكشف شارع البلدية', desc: 'توجّه إلى تقاطع شارع البلدية والستين', target: new THREE.Vector3(55, 0, -62), reward: 500, xp: 100 },
+        { title: '2. استكشف أمدرمان', desc: 'اعبر كوبري النيل الأبيض لسوق أمدرمان', target: new THREE.Vector3(-68, 0, 70), reward: 600, xp: 120 },
+        { title: '3. توصيل راكب للخرطوم', desc: 'ارجع لوسط الخرطوم (شارع النيل)', target: new THREE.Vector3(0, 0, 10), reward: 700, xp: 150 },
+        { title: '4. توصيل بضاعة لبحري', desc: 'اعبر كوبري بحري للسوق التجاري', target: new THREE.Vector3(32, 0, 70), reward: 900, xp: 200 },
+        { title: '5. تحدي القيادة السريع', desc: 'ارجع بسرعة إلى شارع أواب الرئيسي', target: new THREE.Vector3(0, 0, -28), reward: 1000, xp: 250 },
+        { title: '6. شراء بيتك الخاص', desc: 'اجمع 2,500 ج.س واشترِ العقار في بحري', target: housePos, reward: 500, xp: 350, requiresHouse: true }
+      ];
+      let gameState = {
+        money: 500, xp: 0, health: 100, missionIdx: 0, ownsHouse: false, isJalabiya: false
+      };
+
+      // Glowing Mission Waypoint Beacon
+      const beacon = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.4, 1.4, 18, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xf2be5c, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+      );
+      scene.add(beacon);
+
+      function refreshEconomyUI() {
+        moneyLabel.textContent = `💰 ${gameState.money} ج.س`;
+        xpLabel.textContent = `⭐ ${gameState.xp} XP`;
+        healthFill.style.width = `${gameState.health}%`;
+        if (gameState.missionIdx < missions.length) {
+          const m = missions[gameState.missionIdx];
+          missionBanner.style.display = 'block';
+          missionBanner.innerHTML = `<b style="color:#f2be5c">${m.title}</b><br>${m.desc} (+${m.reward} ج.س)`;
+          beacon.visible = true;
+          beacon.position.set(m.target.x, 9, m.target.z);
+        } else {
+          missionBanner.innerHTML = `<b style="color:#52b788">🎉 أكملت كل المهمات!</b><br>استمتع باستكشاف الخرطوم وأمدرمان وبحري.`;
+          beacon.visible = false;
+        }
+      }
+
+      // --- Player Rig ---
+      const playerGroup = new THREE.Group(); scene.add(playerGroup);
+      const visualRoot = new THREE.Group(); playerGroup.add(visualRoot);
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0x6e442c });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: 0x2c5f8a });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e222b });
+      const jalabiyaMat = new THREE.MeshStandardMaterial({ color: 0xf7f4eb });
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), skinMat); head.position.y = 1.62;
+      const imma = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.16, 12), jalabiyaMat); imma.position.y = 1.82; imma.visible = false;
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.65, 0.28), shirtMat); torso.position.y = 1.1;
+      const jalabiyaBody = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 1.18, 12), jalabiyaMat); jalabiyaBody.position.y = 0.82; jalabiyaBody.visible = false;
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.72, 0.22), pantsMat); legL.position.set(-0.14, 0.38, 0);
+      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.72, 0.22), pantsMat); legR.position.set(0.14, 0.38, 0);
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.58, 0.18), shirtMat); armL.position.set(-0.36, 1.1, 0);
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.58, 0.18), shirtMat); armR.position.set(0.36, 1.1, 0);
+      visualRoot.add(head, imma, torso, jalabiyaBody, legL, legR, armL, armR);
+
+      function applyOutfit(jalabiya) {
+        gameState.isJalabiya = jalabiya;
+        jalabiyaBody.visible = jalabiya; imma.visible = jalabiya;
+        torso.visible = !jalabiya; legL.visible = !jalabiya; legR.visible = !jalabiya;
+        armL.material = jalabiya ? jalabiyaMat : shirtMat; armR.material = jalabiya ? jalabiyaMat : shirtMat;
+      }
+
+      // --- Save & Load ---
+      const player = { pos: new THREE.Vector3(0, 0, -2), velY: 0, yaw: 0, speed: 0, radius: 0.35, height: 1.8, grounded: true, crouching: false, stamina: 100, walkCycle: 0 };
+      function saveGame() {
+        const data = { gameState, px: player.pos.x, py: player.pos.y, pz: player.pos.z };
+        localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+        document.getElementById('save-status-text').textContent = '✅ تم حفظ التقدم بنجاح';
+      }
+      function loadGame() {
+        const raw = localStorage.getItem(SAVE_KEY); if (!raw) return false;
+        try {
+          const data = JSON.parse(raw);
+          Object.assign(gameState, data.gameState);
+          player.pos.set(data.px || 0, data.py || 0, data.pz || -2);
+          applyOutfit(gameState.isJalabiya);
+          refreshEconomyUI();
+          return true;
+        } catch { return false; }
+      }
+      if (localStorage.getItem(SAVE_KEY)) document.getElementById('btn-continue').disabled = false;
+
+      // --- Menus Wiring ---
+      let isPlaying = false;
+      function startPlay() {
+        isPlaying = true;
+        document.getElementById('main-menu').style.display = 'none';
+        document.getElementById('pause-menu').style.display = 'none';
+        hudTop.style.display = 'flex';
+        footControls.style.display = activeVehicle ? 'none' : 'block';
+        drivingControls.style.display = activeVehicle ? 'block' : 'none';
+        refreshEconomyUI();
+      }
+      document.getElementById('btn-new-game').addEventListener('click', () => {
+        gameState = { money: 500, xp: 0, health: 100, missionIdx: 0, ownsHouse: false, isJalabiya: false };
+        player.pos.set(0, 0, -2); applyOutfit(false); startPlay();
+      });
+      document.getElementById('btn-continue').addEventListener('click', () => { if (loadGame()) startPlay(); });
+      document.getElementById('pause-btn').addEventListener('click', () => { isPlaying = false; document.getElementById('pause-menu').style.display = 'flex'; });
+      document.getElementById('btn-resume').addEventListener('click', startPlay);
+      document.getElementById('btn-save-now').addEventListener('click', saveGame);
+      document.getElementById('btn-to-main').addEventListener('click', () => {
+        saveGame(); isPlaying = false; hudTop.style.display = 'none'; footControls.style.display = 'none'; drivingControls.style.display = 'none';
+        document.getElementById('pause-menu').style.display = 'none'; document.getElementById('main-menu').style.display = 'flex';
+        document.getElementById('btn-continue').disabled = false;
+      });
+      document.getElementById('btn-open-settings').addEventListener('click', () => { returnToPause = false; document.getElementById('settings-menu').style.display = 'flex'; });
+      document.getElementById('btn-pause-settings').addEventListener('click', () => { returnToPause = true; document.getElementById('settings-menu').style.display = 'flex'; });
+      document.getElementById('btn-close-settings').addEventListener('click', () => { document.getElementById('settings-menu').style.display = 'none'; });
+      document.getElementById('btn-open-about').addEventListener('click', () => { document.getElementById('about-menu').style.display = 'flex'; });
+      document.getElementById('btn-close-about').addEventListener('click', () => { document.getElementById('about-menu').style.display = 'none'; });
+      document.getElementById('set-quality').addEventListener('click', () => { presetIdx = (presetIdx + 1) % presets.length; applyPreset(); });
+      document.getElementById('set-sound').addEventListener('click', (e) => { soundEnabled = !soundEnabled; e.target.textContent = soundEnabled ? 'مفعّل' : 'مكتوم'; });
+      document.getElementById('set-sens').addEventListener('click', (e) => {
+        camSens = camSens === 1.0 ? 1.5 : (camSens === 1.5 ? 0.6 : 1.0);
+        e.target.textContent = camSens === 1.0 ? 'متوسطة' : (camSens > 1 ? 'عالية' : 'منخفضة');
+      });
+
+      // --- Input ---
+      const input = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, sprint: false, jump: false, crouch: false, interact: false, gas: false, brake: false, steerL: false, steerR: false, exitCar: false };
+      const keys = {};
+      window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (e.code === 'Space') input.jump = true;
+        if (e.code === 'KeyC') input.crouch = true;
+        if (e.code === 'KeyE' || e.code === 'KeyF') { if (activeVehicle) input.exitCar = true; else input.interact = true; }
+      });
+      window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+      const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob');
+      let joyTouchId = null, lookTouchId = null, lastLookX = 0, lastLookY = 0;
+      const joyMax = 44;
+      function updateJoy(t) {
+        const r = joyZone.getBoundingClientRect();
+        let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+        const dist = Math.hypot(dx, dy);
+        if (dist > joyMax) { dx = (dx / dist) * joyMax; dy = (dy / dist) * joyMax; }
+        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        input.moveX = Math.abs(dx / joyMax) < 0.08 ? 0 : dx / joyMax;
+        input.moveY = Math.abs(-dy / joyMax) < 0.08 ? 0 : -dy / joyMax;
+      }
+      joyZone.addEventListener('touchstart', (e) => { e.preventDefault(); if (joyTouchId === null) { joyTouchId = e.changedTouches[0].identifier; updateJoy(e.changedTouches[0]); } });
+      window.addEventListener('touchmove', (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === joyTouchId) updateJoy(t);
+          if (t.identifier === lookTouchId) { input.lookX += (t.clientX - lastLookX) * 0.45 * camSens; input.lookY += (t.clientY - lastLookY) * 0.45 * camSens; lastLookX = t.clientX; lastLookY = t.clientY; }
+        }
+      }, { passive: false });
+      window.addEventListener('touchend', (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === joyTouchId) { joyTouchId = null; input.moveX = 0; input.moveY = 0; joyKnob.style.transform = 'translate(0px, 0px)'; }
+          if (t.identifier === lookTouchId) lookTouchId = null;
+        }
+      });
+      document.getElementById('touch-look-zone').addEventListener('touchstart', (e) => {
+        if (lookTouchId === null) { const t = e.changedTouches[0]; lookTouchId = t.identifier; lastLookX = t.clientX; lastLookY = t.clientY; }
+      });
+
+      function bindBtn(id, onDown, onUp) {
+        const el = document.getElementById(id);
+        const start = (e) => { e.preventDefault(); el.classList.add('active'); onDown(); };
+        const end = (e) => { e.preventDefault(); el.classList.remove('active'); if (onUp) onUp(); };
+        el.addEventListener('touchstart', start); el.addEventListener('mousedown', start);
+        el.addEventListener('touchend', end); el.addEventListener('mouseup', end);
+      }
+      bindBtn('btn-jump', () => { input.jump = true; playTone(260, 0.12, 'sine', 0.08); });
+      bindBtn('btn-crouch', () => { input.crouch = true; });
+      bindBtn('btn-interact', () => { input.interact = true; });
+      bindBtn('btn-sprint', () => { input.sprint = true; }, () => { input.sprint = false; });
+      bindBtn('btn-gas', () => { input.gas = true; }, () => { input.gas = false; });
+      bindBtn('btn-brake', () => { input.brake = true; }, () => { input.brake = false; });
+      bindBtn('btn-steer-left', () => { input.steerL = true; }, () => { input.steerL = false; });
+      bindBtn('btn-steer-right', () => { input.steerR = true; }, () => { input.steerR = false; });
+      bindBtn('btn-exit-car', () => { input.exitCar = true; });
+      bindBtn('btn-horn', () => { playHorn(); });
+
+      let activeVehicle = null, camYaw = 0, camPitch = 19, targetCamYaw = 0, targetCamPitch = 19, camDist = 4.6, dialogueTimer = 0;
+      const camPivot = new THREE.Vector3(0, 1.45, 0);
+      const camPosSmooth = new THREE.Vector3(0, 3.2, 4.6);
+
+      function showDialogue(msg) { dialogueBox.textContent = msg; dialogueBox.style.display = 'block'; dialogueTimer = 4.0; }
+      function checkCollision(nx, ny, nz, h, r = player.radius) {
+        for (const b of colliders) {
+          if (nx + r > b.minX && nx - r < b.maxX && nz + r > b.minZ && nz - r < b.maxZ && ny + h > b.minY && ny < b.maxY) return b;
+        }
+        return null;
+      }
+      function isSafeGround(x, z) {
+        // On South Bank, North Bank, or either Bridge
+        if (z <= 22 || z >= 54) return true;
+        if (Math.abs(x) <= 6.5 || Math.abs(x + 55) <= 6.5) return true;
+        return false;
+      }
+
+      function enterVehicle(v) {
+        activeVehicle = v; v.occupied = true; v.headlight.visible = timesOfDay[timeIdx].night;
+        playerGroup.visible = false; footControls.style.display = 'none'; drivingControls.style.display = 'block';
+        interactPrompt.style.display = 'none'; playTone(140, 0.2, 'sawtooth', 0.08);
+      }
+      function exitVehicle() {
+        if (!activeVehicle) return;
+        const v = activeVehicle; v.occupied = false; v.headlight.visible = false;
+        player.pos.set(v.pos.x + Math.cos(v.yaw) * 2.2, 0.05, v.pos.z - Math.sin(v.yaw) * 2.2);
+        activeVehicle = null; playerGroup.visible = true; footControls.style.display = 'block'; drivingControls.style.display = 'none';
+      }
+
+      let lastTime = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        // Traffic AI
+        for (const tc of trafficCars) {
+          tc.mesh.position.x += tc.dir * tc.speed * dt;
+          if (tc.mesh.position.x > 95) tc.mesh.position.x = -95;
+          if (tc.mesh.position.x < -95) tc.mesh.position.x = 95;
+        }
+        // NPCs
+        for (const npc of npcs) {
+          npc.pos.x += npc.dir * 1.1 * dt;
+          if (Math.abs(npc.pos.x - npc.startX) > 6) npc.dir *= -1;
+          npc.group.rotation.y = npc.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+        }
+
+        if (!isPlaying) { renderer.render(scene, camera); return; }
+
+        if (dialogueTimer > 0) { dialogueTimer -= dt; if (dialogueTimer <= 0) dialogueBox.style.display = 'none'; }
+
+        targetCamYaw -= input.lookX * 0.28;
+        targetCamPitch = Math.max(-10, Math.min(56, targetCamPitch + input.lookY * 0.22));
+        input.lookX = 0; input.lookY = 0;
+
+        // Rotate camera smoothly with the vehicle or the character when not manually dragging look zone
+        if (lookTouchId === null) {
+          if (activeVehicle) {
+            const desiredYaw = THREE.MathUtils.radToDeg(activeVehicle.yaw) + 180;
+            let diff = ((desiredYaw - targetCamYaw + 540) % 360) - 180;
+            targetCamYaw += diff * Math.min(1, dt * 4.5);
+          } else if (player.speed > 0.3) {
+            const desiredYaw = THREE.MathUtils.radToDeg(player.yaw) + 180;
+            let diff = ((desiredYaw - targetCamYaw + 540) % 360) - 180;
+            targetCamYaw += diff * Math.min(1, dt * 2.2);
+          }
+        }
+
+        camYaw += (targetCamYaw - camYaw) * Math.min(1, dt * 12);
+        camPitch += (targetCamPitch - camPitch) * Math.min(1, dt * 12);
+
+        if (activeVehicle) {
+          const v = activeVehicle;
+          const gas = input.gas || keys['KeyW'], brake = input.brake || keys['KeyS'];
+          const steerL = input.steerL || keys['KeyA'], steerR = input.steerR || keys['KeyD'];
+
+          // Smooth acceleration & responsive braking
+          if (gas) v.speed = Math.min(v.maxSpeed, v.speed + v.accel * 1.25 * dt);
+          else if (brake) v.speed = Math.max(-v.maxSpeed * 0.5, v.speed - v.accel * 1.7 * dt);
+          else v.speed *= (1 - Math.min(1, dt * 2.6));
+
+          // Smooth steering ramp & agile turning
+          const targetSteer = (steerL ? 1 : 0) - (steerR ? 1 : 0);
+          v.steer = (v.steer || 0) + (targetSteer - (v.steer || 0)) * Math.min(1, dt * 9);
+          const speedFactor = Math.min(1, Math.abs(v.speed) / 3.5);
+          const dir = v.speed >= -0.05 ? 1 : -1;
+          v.yaw += v.steer * 2.55 * (0.25 + 0.75 * speedFactor) * dir * dt;
+
+          // Smooth X/Z collision sliding (prevents getting stuck on curbs/walls)
+          const vx = Math.sin(v.yaw) * v.speed * dt, vz = Math.cos(v.yaw) * v.speed * dt;
+          let moved = false;
+          if (!checkCollision(v.pos.x + vx, 0.3, v.pos.z, 1.4, 1.0) && isSafeGround(v.pos.x + vx, v.pos.z)) {
+            v.pos.x += vx; moved = true;
+          }
+          if (!checkCollision(v.pos.x, 0.3, v.pos.z + vz, 1.4, 1.0) && isSafeGround(v.pos.x, v.pos.z + vz)) {
+            v.pos.z += vz; moved = true;
+          }
+          if (!moved) v.speed *= 0.4;
+
+          // Subtle suspension body roll & pitch
+          const targetRoll = -v.steer * speedFactor * 0.065;
+          const targetPitch = (gas ? -0.035 : (brake ? 0.045 : 0));
+          v.group.rotation.y = v.yaw;
+          v.group.rotation.z += (targetRoll - v.group.rotation.z) * Math.min(1, dt * 8);
+          v.group.rotation.x += (targetPitch - v.group.rotation.x) * Math.min(1, dt * 8);
+
+          player.pos.copy(v.pos);
+          stateLabel.textContent = `قيادة ${v.name} | ${Math.round(Math.abs(v.speed) * 5.2)} كم/س`;
+          if (input.exitCar) exitVehicle();
+          input.exitCar = false; input.interact = false;
+          camPivot.lerp(new THREE.Vector3(v.pos.x, v.pos.y + 1.55, v.pos.z), Math.min(1, dt * 12));
+        } else {
+          let mx = input.moveX, my = input.moveY;
+          if (keys['KeyW']) my = 1; if (keys['KeyS']) my = -1; if (keys['KeyD']) mx = 1; if (keys['KeyA']) mx = -1;
+          const mag = Math.min(1, Math.hypot(mx, my));
+          if (mag > 0 && Math.hypot(mx, my) > 1) { mx /= Math.hypot(mx, my); my /= Math.hypot(mx, my); }
+          const sprintHeld = input.sprint || keys['ShiftLeft'];
+
+          if (input.crouch && player.grounded) {
+            if (!player.crouching) player.crouching = true;
+            else if (!checkCollision(player.pos.x, player.pos.y + 1.1, player.pos.z, 0.7)) player.crouching = false;
+          }
+          input.crouch = false;
+          player.height += ((player.crouching ? 1.05 : 1.8) - player.height) * Math.min(1, dt * 10);
+          visualRoot.scale.y = player.height / 1.8;
+
+          const isMoving = mag > 0.05;
+          const isSprinting = sprintHeld && isMoving && !player.crouching && player.grounded && player.stamina > 1;
+          player.stamina = isSprinting ? Math.max(0, player.stamina - 20 * dt) : Math.min(100, player.stamina + 15 * dt);
+          staminaFill.style.width = `${player.stamina}%`;
+
+          let targetSpeed = isMoving ? (player.crouching ? 2.0 * mag : (isSprinting ? 7.6 : (mag < 0.55 ? 2.3 : 4.9 * mag))) : 0;
+          player.speed += (targetSpeed - player.speed) * Math.min(1, dt * 12);
+
+          if (isMoving) {
+            const moveAngle = Math.atan2(mx, -my) + THREE.MathUtils.degToRad(camYaw);
+            const dx = Math.sin(moveAngle) * player.speed * dt, dz = Math.cos(moveAngle) * player.speed * dt;
+            if (!checkCollision(player.pos.x + dx, player.pos.y + 0.25, player.pos.z, player.height - 0.25) && isSafeGround(player.pos.x + dx, player.pos.z)) player.pos.x += dx;
+            if (!checkCollision(player.pos.x, player.pos.y + 0.25, player.pos.z + dz, player.height - 0.25) && isSafeGround(player.pos.x, player.pos.z + dz)) player.pos.z += dz;
+            let diff = moveAngle - player.yaw; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
+            player.yaw += diff * Math.min(1, dt * 12);
+            player.walkCycle += player.speed * dt * 2.4;
+            const s = Math.sin(player.walkCycle) * 0.55;
+            legL.rotation.x = s; legR.rotation.x = -s; armL.rotation.x = -s * 0.7; armR.rotation.x = s * 0.7;
+          } else { legL.rotation.x *= 0.85; legR.rotation.x *= 0.85; armL.rotation.x *= 0.85; armR.rotation.x *= 0.85; }
+
+          if (input.jump && player.grounded) { player.crouching = false; player.velY = 7.6; player.grounded = false; }
+          input.jump = false;
+          player.velY -= 20 * dt;
+          const nextY = player.pos.y + player.velY * dt;
+          if (nextY <= 0) { player.pos.y = 0; player.velY = 0; player.grounded = true; }
+          else { player.pos.y = nextY; player.grounded = false; }
+          stateLabel.textContent = player.crouching ? 'انحناء' : (isSprinting ? 'سرعة قصوى' : (isMoving ? 'جري / مشي' : 'واقف'));
+
+          // Interactables
+          let prompt = '', onInteract = null;
+          for (const v of vehicles) {
+            if (player.pos.distanceTo(v.pos) < 3.4) { prompt = `اضغط تفاعل: ركوب ${v.name}`; onInteract = () => enterVehicle(v); break; }
+          }
+          if (!onInteract) {
+            for (const npc of npcs) {
+              if (player.pos.distanceTo(npc.pos) < 2.6) { prompt = 'اضغط تفاعل: التحدث مع المواطن'; onInteract = () => showDialogue(npc.text); break; }
+            }
+          }
+          if (!onInteract && player.pos.distanceTo(shopPos) < 3.0) {
+            prompt = 'اضغط تفاعل: شراء شاي ووجبة (100 ج.س)';
+            onInteract = () => {
+              if (gameState.money >= 100) { gameState.money -= 100; gameState.health = 100; refreshEconomyUI(); showDialogue('بالعافية! صحتك رجعت 100%'); }
+              else showDialogue('ما عندك قروش كفاية!');
+            };
+          }
+          if (!onInteract && player.pos.distanceTo(housePos) < 3.2 && !gameState.ownsHouse) {
+            prompt = 'اضغط تفاعل: شراء البيت (2,500 ج.س)';
+            onInteract = () => {
+              if (gameState.money >= 2500) { gameState.money -= 2500; gameState.ownsHouse = true; refreshEconomyUI(); showDialogue('مبروك! بقى عندك بيت خاص في الخرطوم بحري 🏠'); }
+              else showDialogue('محتاج 2,500 ج.س — كمل المهمات عشان تجمع المبلغ!');
+            };
+          }
+          if (!onInteract && player.pos.distanceTo(garagePos) < 4.5) {
+            prompt = 'اضغط تفاعل: جراج أواب (تلوين أقرب عربة - 200 ج.س)';
+            onInteract = () => {
+              if (gameState.money >= 200) {
+                gameState.money -= 200; refreshEconomyUI();
+                const cols = [0x1d4ed8, 0xdc2626, 0x059669, 0xd97706, 0xf8fafc, 0x111827];
+                const pick = cols[Math.floor(Math.random() * cols.length)];
+                vehicles[0].group.children[0].material.color.setHex(pick);
+                showDialogue('🎨 تم تغيير لون العربة بنجاح في جراج أواب!');
+              } else showDialogue('محتاج 200 ج.س لتلوين العربة!');
+            };
+          }
+          if (!onInteract && player.pos.distanceTo(outfitRackPos) < 2.6) {
+            prompt = 'اضغط تفاعل: تبديل الزي السوداني (جلابية)'; onInteract = () => applyOutfit(!gameState.isJalabiya);
+          }
+          interactPrompt.style.display = onInteract ? 'block' : 'none';
+          if (onInteract) interactPrompt.textContent = prompt;
+          if (input.interact && onInteract) onInteract();
+          input.interact = false;
+
+          playerGroup.position.copy(player.pos); playerGroup.rotation.y = player.yaw;
+          camPivot.lerp(new THREE.Vector3(player.pos.x, player.pos.y + (player.crouching ? 0.95 : 1.45), player.pos.z), Math.min(1, dt * 14));
+        }
+
+        // Region Label
+        if (player.pos.z < 22) regionLabel.textContent = 'الخرطوم • شارع النيل';
+        else if (player.pos.z <= 54) regionLabel.textContent = player.pos.x < -25 ? 'كوبري النيل الأبيض' : 'كوبري النيل الأزرق';
+        else regionLabel.textContent = player.pos.x < -25 ? 'أمدرمان • السوق التقليدي' : 'الخرطوم بحري';
+
+        // Mission Check
+        if (gameState.missionIdx < missions.length) {
+          const m = missions[gameState.missionIdx];
+          const reached = player.pos.distanceTo(m.target) < 5.5;
+          if (reached && (!m.requiresHouse || gameState.ownsHouse)) {
+            gameState.money += m.reward; gameState.xp += m.xp; gameState.missionIdx++;
+            playMissionWin(); refreshEconomyUI(); saveGame();
+            showDialogue(`✅ تم إنجاز المهمة! +${m.reward} ج.س`);
+          }
+        }
+
+        // Smooth Comfortable Camera
+        const yr = THREE.MathUtils.degToRad(camYaw), pr = THREE.MathUtils.degToRad(camPitch);
+        const targetDist = activeVehicle ? 7.4 : (player.speed > 5.8 ? 5.3 : 4.6);
+        camDist += (targetDist - camDist) * Math.min(1, dt * 6);
+        const desiredCamPos = new THREE.Vector3(
+          camPivot.x + Math.sin(yr) * Math.cos(pr) * camDist,
+          Math.max(0.65, camPivot.y + Math.sin(pr) * camDist),
+          camPivot.z + Math.cos(yr) * Math.cos(pr) * camDist
+        );
+        camPosSmooth.lerp(desiredCamPos, Math.min(1, dt * 14));
+        camera.position.copy(camPosSmooth);
+        camera.lookAt(camPivot);
+        water.position.y = 0.02 + Math.sin(now * 0.002) * 0.015;
+
+        if (rainPoints.visible) {
+          rainPoints.position.set(player.pos.x, 0, player.pos.z);
+          const posArr = rainGeo.attributes.position.array;
+          for (let i = 1; i < posArr.length; i += 3) {
+            posArr[i] -= 26 * dt;
+            if (posArr[i] < 0) posArr[i] = 24;
+          }
+          rainGeo.attributes.position.needsUpdate = true;
+        }
+
+        // Mini-Map
+        minimapCtx.fillStyle = '#1b2631'; minimapCtx.fillRect(0, 0, 82, 82);
+        const toMap = (wx, wz) => [41 + (wx - player.pos.x) * 0.85, 41 + (wz - player.pos.z) * 0.85];
+        const [, wy] = toMap(0, 22);
+        minimapCtx.fillStyle = '#1d6a8a'; minimapCtx.fillRect(0, wy, 82, 28);
+        minimapCtx.fillStyle = '#f2be5c';
+        for (const v of vehicles) { const [vx, vz] = toMap(v.pos.x, v.pos.z); minimapCtx.fillRect(vx - 2.5, vz - 2.5, 5, 5); }
+        if (gameState.missionIdx < missions.length) {
+          const [mx, mz] = toMap(missions[gameState.missionIdx].target.x, missions[gameState.missionIdx].target.z);
+          minimapCtx.fillStyle = '#ff4d6d'; minimapCtx.beginPath(); minimapCtx.arc(mx, mz, 4, 0, Math.PI * 2); minimapCtx.fill();
+        }
+        minimapCtx.fillStyle = '#ffffff'; minimapCtx.beginPath(); minimapCtx.arc(41, 41, 3.2, 0, Math.PI * 2); minimapCtx.fill();
+
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
