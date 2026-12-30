@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 26
+  productGUID: 8a1f3d2e4c5b6a798091a2b3c4d5e6f7
+  AndroidProfiler: 0
+  AndroidFilterTouchesWhenObscured: 0
+  AndroidEnableSustainedPerformanceMode: 0
+  defaultScreenOrientation: 3
+  AndroidSplashScreenScale: 0
+  m_ActiveColorSpace: 1
+  m_MTRendering: 1
+  m_MobileMTRendering:
+    Android: 1
+  companyName: Khartoum Studio
+  productName: KHARTOUM LIFE
+  defaultCursor: {fileID: 0}
+  cursorHotspot: {x: 0, y: 0}
+  m_SplashScreenBackgroundColor: {r: 0.08, g: 0.08, b: 0.1, a: 1}
+  m_ShowUnitySplashScreen: 0
+  defaultIsNativeResolution: 1
+  m_DefaultScreenWidth: 1920
+  m_DefaultScreenHeight: 1080
+  applicationIdentifier:
+    Android: com.khartoumlife.game
+  AndroidBundleVersionCode: 1
+  AndroidMinSdkVersion: 24
+  AndroidTargetSdkVersion: 35
+  AndroidPreferredInstallLocation: 0
+  m_AndroidTargetArchitectures: 2
+  AndroidBuildSystem: 1
+  AndroidBuildApkPerCpuArchitecture: 0
+  AndroidCreateSymbols: 0
+  scriptingBackend:
+    Android: 1
+  il2cppCompilerConfiguration:
+    Android: 1
+  activeInputHandler: 2
+  gcIncremental: 1
